@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="da">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ventetidsspil</title>
+
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+
+  <body>
+    <header class="topbar">
+      <h1>Ventetidsspil</h1>
+
+      <nav class="tabs" aria-label="Vælg spil">
+        <button class="tab active" type="button" data-view="snakeView" aria-controls="snakeView" aria-selected="true">
+          Snake
+        </button>
+        <button class="tab" type="button" data-view="puzzleView" aria-controls="puzzleView" aria-selected="false">
+          Sliding puzzle
+        </button>
+        <button class="tab" type="button" data-view="wordleView" aria-controls="wordleView" aria-selected="false">
+          Wordle (DA)
+        </button>
+      </nav>
+    </header>
+
+    <main class="wrap" id="app">
+      <!-- SNAKE -->
+      <section id="snakeView" class="view" aria-labelledby="snakeTitle">
+        <h2 id="snakeTitle">Snake</h2>
+
+        <div class="controls">
+          <button id="snakeToggle" type="button">Start</button>
+          <button id="snakeReset" type="button">Restart</button>
+          <div class="meta">Score: <span id="snakeScore">0</span></div>
+        </div>
+
+        <canvas
+          id="snakeCanvas"
+          width="400"
+          height="400"
+          aria-label="Snake spil"
+          role="img"
+        ></canvas>
+
+        <div class="dpad" aria-label="Mobil kontrol">
+          <button type="button" class="dpad-btn" data-dir="up" aria-label="Op">↑</button>
+          <button type="button" class="dpad-btn" data-dir="left" aria-label="Venstre">←</button>
+          <button type="button" class="dpad-btn" data-dir="down" aria-label="Ned">↓</button>
+          <button type="button" class="dpad-btn" data-dir="right" aria-label="Højre">→</button>
+        </div>
+
+        <p class="hint">Styr med piletaster. (Mobil: brug knapperne under spillet.)</p>
+      </section>
+
+      <!-- PUZZLE -->
+      <section id="puzzleView" class="view hidden" aria-labelledby="puzzleTitle">
+        <h2 id="puzzleTitle">Sliding puzzle</h2>
+
+        <div class="controls">
+          <label>
+            Størrelse
+            <select id="puzzleSize">
+              <option value="3">3×3</option>
+              <option value="4" selected>4×4</option>
+            </select>
+          </label>
+
+          <button id="puzzleNew" type="button">Nyt spil</button>
+          <div class="meta" id="puzzleStatus" aria-live="polite"></div>
+        </div>
+
+        <div id="puzzleBoard" class="puzzle" role="grid" aria-label="Sliding puzzle"></div>
+        <p class="hint">Klik på en brik ved siden af det tomme felt for at flytte.</p>
+      </section>
+
+      <!-- WORDLE -->
+      <section id="wordleView" class="view hidden" aria-labelledby="wordleTitle">
+        <h2 id="wordleTitle">Wordle (dansk)</h2>
+
+        <div class="controls">
+          <button id="wordleNew" type="button">Nyt ord</button>
+          <div class="meta" id="wordleMsg" aria-live="polite"></div>
+        </div>
+
+        <div id="wordleBoard" class="wordleBoard" aria-label="Wordle bræt"></div>
+        <div id="wordleKeyboard" class="keyboard" aria-label="Tastatur"></div>
+
+        <p class="hint">5 bogstaver. 6 forsøg. Grøn=gul=grå som normalt.</p>
+      </section>
+    </main>
+
+    <!-- Indlæs spil-filer først, UI/entrypoint til sidst -->
+    <script src="./snake.js" defer></script>
+    <script src="./puzzle.js" defer></script>
+    <script src="./wordle-da.js" defer></script>
+    <script src="./ui.js" defer></script>
+  </body>
+</html>
