@@ -11,11 +11,11 @@
   
     // Farver (ret dem som du vil)
     const COLORS = {
-      bg: "#fafafa",
-      food: "#e11d48",      // rød/pink
-      body: "#22c55e",      // grøn
-      head: "#0f172a",      // mørk
-      headInner: "#111827"  // ekstra mørk
+      bg: "#BECDD6",
+      food: "#F05041",      // rød/pink
+      body: "#00AFAB",      // grøn
+      head: "#54585A",      // mørk
+      headInner: "#002F6C"  // ekstra mørk
     };
   
     let snake, dir, nextDir, food, score, running;
@@ -63,16 +63,17 @@
       const head = snake[0];
       const newHead = { x: head.x + dir.x, y: head.y + dir.y };
   
-      // wall collision
-      if (newHead.x < 0 || newHead.x >= GRID || newHead.y < 0 || newHead.y >= GRID) {
-        running = false;
-        toggleBtn.textContent = "Start";
-        return;
-      }
+      // wrap around walls
+      newHead.x = (newHead.x + GRID) % GRID;
+      newHead.y = (newHead.y + GRID) % GRID;
+
       // self collision
       if (snake.some(s => same(s, newHead))) {
         running = false;
-        toggleBtn.textContent = "Start";
+        setTimeout(() => {
+          stepMs = 120;
+          reset();
+        }, 800);
         return;
       }
   
