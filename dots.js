@@ -22,6 +22,24 @@
   
     let animStart = 0;
     const ANIM_MS = 260;
+
+    function fitCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+    
+      // CSS-størrelse (passer med din max-width i CSS)
+      const cssSize = Math.min(360, canvas.parentElement.clientWidth);
+    
+      canvas.style.width = cssSize + "px";
+      canvas.style.height = cssSize + "px";
+    
+      // Intern opløsning (for skarphed)
+      canvas.width = Math.round(cssSize * dpr);
+      canvas.height = Math.round(cssSize * dpr);
+    
+      // Tegn i CSS-pixels (ikke device pixels)
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    
   
     function setStatus() {
       statusEl.textContent = `Tryk: ${taps}`;
@@ -121,7 +139,13 @@
   
     newBtn.addEventListener("click", newGame);
   
+    window.addEventListener("resize", () => {
+      fitCanvas();
+      spawnDot();
+    });
+    
     // Init
+    fitCanvas();
     newGame();
   })();
   

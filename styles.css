@@ -25,6 +25,22 @@ body { margin: 0; background: #f6f6f6; color: #111; }
 .meta { font-size: 14px; color: #333; }
 .hint { font-size: 13px; color: #555; }
 
+/* Canvas responsiv (Snake + Dots) */
+canvas {
+  width: 100%;
+  height: auto;
+  max-width: 420px;
+  display: block;
+}
+
+/* Undgå scroll/zoom når man interagerer med spillene */
+#snakeCanvas,
+#dotsCanvas,
+#puzzleBoard {
+  touch-action: none;
+}
+
+
 /* SNAKE */
 #snakeCanvas {
   border: 1px solid #BECDD6;

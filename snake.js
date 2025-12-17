@@ -7,7 +7,28 @@
     const resetBtn = document.getElementById("snakeReset");
   
     const GRID = 20;
-    const CELL = canvas.width / GRID;
+
+    let cssSize = 400;  // canvas-størrelse i CSS-pixels (responsiv)
+    let CELL = cssSize / GRID;
+
+    function fitCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+
+      // matcher din canvas max-width i CSS (du kan justere 420)
+      cssSize = Math.min(420, canvas.parentElement.clientWidth);
+
+      canvas.style.width = cssSize + "px";
+      canvas.style.height = cssSize + "px";
+
+      canvas.width = Math.round(cssSize * dpr);
+      canvas.height = Math.round(cssSize * dpr);
+
+      // Tegn i CSS-pixels
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      CELL = cssSize / GRID;
+    }
+    ;
   
     // Farver (ret dem som du vil)
     const COLORS = {
@@ -94,7 +115,7 @@
     function draw() {
       // baggrund
       ctx.fillStyle = COLORS.bg;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillRect(0, 0, cssSize, cssSize);
   
       // food
       ctx.fillStyle = COLORS.food;
@@ -153,6 +174,12 @@
         if (d) nextDir = d;
       });
     });
-  
+    
+    window.addEventListener("resize", () => {
+      fitCanvas();
+      draw();
+    });    
+
+    fitCanvas();
     reset();
   })();
