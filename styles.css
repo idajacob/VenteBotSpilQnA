@@ -40,7 +40,6 @@ canvas {
   touch-action: none;
 }
 
-
 /* SNAKE */
 #snakeCanvas {
   border: 1px solid #BECDD6;
@@ -108,3 +107,56 @@ canvas {
 @media (min-width: 700px){
   .dpad{ display:none; }
 }
+
+/* PUZZLE ATTRACT MODE */
+#puzzleBoard { position: relative; }
+
+/* Mere synlig (stadig rolig) puls på hele brættet */
+#puzzleBoard.attracting {
+  animation: puzzleAttractPulse 2.6s ease-in-out infinite;
+  border-radius: 10px; /* så glow følger formen */
+}
+
+@keyframes puzzleAttractPulse {
+  0%, 100% {
+    box-shadow:
+      0 0 0 0 rgba(0, 47, 108, 0.00),
+      0 0 0 0 rgba(0, 47, 108, 0.00);
+  }
+  50% {
+    box-shadow:
+      0 0 0 12px rgba(0, 47, 108, 0.16),
+      0 10px 26px rgba(0, 0, 0, 0.10);
+  }
+}
+
+/* Fremhæv en flytbar brik */
+.tile.attract {
+  animation: tileAttractPulse 1.6s ease-in-out infinite;
+  outline: 2px solid rgba(255, 0, 153, 0.35); /* behold din pink, hvis du vil */
+  outline-offset: -2px;
+}
+
+@keyframes tileAttractPulse {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50%      { transform: scale(1.03); filter: brightness(1.06); }
+}
+
+/* Hint-tekst i puzzle */
+.puzzle-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid #ddd;
+  background: rgba(255, 255, 255, 0.92);
+  font-size: 14px;
+  color: #002F6C;
+  opacity: 0;
+  transition: opacity 180ms ease;
+  pointer-events: none;
+}
+
+.puzzle-hint.show { opacity: 1; }
