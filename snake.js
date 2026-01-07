@@ -136,9 +136,9 @@
 
     if (!running && !particles.length) {
       ctx.fillStyle = "#fff";
-      ctx.font = "700 20px Inter, sans-serif";
+      ctx.font = "700 18px Inter, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("TRYK PÅ START FOR AT SPILLE", cssSize / 2, cssSize / 2);
+      ctx.fillText("TRYK PÅ START FOR AT SPILLE", cssSize / 2, cssSize - 30);
     }
   }
 
