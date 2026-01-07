@@ -75,10 +75,11 @@
       </section>
     </main>
 
-    <!-- Indlæs spil-filer først, UI/entrypoint til sidst -->
+    <!-- UI/entrypoint først (events + view switching), spil-filer bagefter -->
+    <script src="./ui.js" defer></script>
     <script src="./snake.js" defer></script>
     <script src="./puzzle.js" defer></script>
     <script src="./dots.js" defer></script>
-    <script src="./ui.js" defer></script>
+
   </body>
 </html>

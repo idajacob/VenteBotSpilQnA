@@ -11,6 +11,17 @@ Idle / Attract policy:
   const IDLE_DELAY_MS = 3000;      // 3 sek.
   const LONG_IDLE_MS = 120000;     // 2 min.
 
+  const EVENTS = Object.freeze({
+    IDLE_ENTER: "idle-enter",
+    IDLE_EXIT: "idle-exit",
+    IDLE_LONG: "idle-long",
+    VIEW_SHOW: "view-show",
+    VIEW_HIDE: "view-hide"
+  });
+
+  // Optional: gør events tilgængelige for spillene
+  window.EVENTS = EVENTS;
+
   const tabs = document.querySelectorAll(".tab");
   const views = document.querySelectorAll(".view");
 
@@ -31,7 +42,7 @@ Idle / Attract policy:
 
   function enterIdle() {
     isIdle = true;
-    dispatchIdleEvent("idle-enter");
+    dispatchIdleEvent(EVENTS.IDLE_ENTER);
 
     // Start long-idle timer
     longIdleFired = false;
@@ -40,11 +51,7 @@ Idle / Attract policy:
     longIdleTimer = setTimeout(() => {
       if (!isIdle || longIdleFired) return;
       longIdleFired = true;
-
-      // enten:
-      // dispatchIdleEvent("idle-long");
-      // eller mere eksplicit:
-      emit("idle-long", activeViewId);
+      emit(EVENTS.IDLE_LONG, activeViewId);
     }, LONG_IDLE_MS);
   }
 
@@ -56,7 +63,7 @@ Idle / Attract policy:
 
     if (isIdle) {
       isIdle = false;
-      dispatchIdleEvent("idle-exit");
+      dispatchIdleEvent(EVENTS.IDLE_EXIT);
     }
 
     idleTimer = setTimeout(enterIdle, IDLE_DELAY_MS);
@@ -68,8 +75,8 @@ Idle / Attract policy:
     views.forEach(v => v.classList.toggle("hidden", v.id !== targetId));
     activeViewId = targetId;
 
-    if (prevId && prevId !== targetId) emit("view-hide", prevId);
-    emit("view-show", targetId);
+    if (prevId && prevId !== targetId) emit(EVENTS.VIEW_HIDE, prevId);
+    emit(EVENTS.VIEW_SHOW, targetId);
 
     resetIdle();
 
@@ -93,14 +100,47 @@ Idle / Attract policy:
   // Kun blokér piletaster/space når Snake er aktiv
   window.addEventListener(
     "keydown",
-    e => {
+    (e) => {
+      // Kun når Snake er aktivt, og kun for keys der typisk scroller siden
       if (activeViewId !== "snakeView") return;
-      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) {
-        e.preventDefault();
-      }
+  
+      const isArrow = e.key.startsWith("Arrow");
+      const isSpace = e.key === " ";
+  
+      if (isArrow || isSpace) e.preventDefault();
     },
-    { passive: false, capture: true }
+    { passive: false }
   );
+  
+
+    // --- Page Visibility (A): stop alt når siden ikke er synlig ---
+  document.addEventListener("visibilitychange", () => {
+    if (!activeViewId) return;
+
+    if (document.hidden) {
+      // Stop timere så de ikke fyrer mens fanen er væk
+      if (idleTimer) clearTimeout(idleTimer);
+      if (longIdleTimer) clearTimeout(longIdleTimer);
+      longIdleTimer = null;
+      longIdleFired = false;
+
+      // Hvis vi var idle, så sørg for at fortælle spillet at idle stopper
+      if (isIdle) {
+        isIdle = false;
+        emit(EVENTS.IDLE_EXIT, activeViewId);
+      }
+
+      // Giv spillene samme signal som ved tab-skift
+      emit(EVENTS.VIEW_HIDE, activeViewId);
+      return;
+    }
+
+    // Fanen er tilbage
+    emit(EVENTS.VIEW_SHOW, activeViewId);
+
+    // Start idle-countdown forfra (så UX er forudsigelig)
+    resetIdle();
+  });
 
   // Init: find aktiv tab
   const initialTab = document.querySelector(".tab.active") || tabs[0];

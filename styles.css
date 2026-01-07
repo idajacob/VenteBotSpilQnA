@@ -1,29 +1,105 @@
-:root { font-family: system-ui, Arial, sans-serif; }
+:root {
+  font-family: system-ui, Arial, sans-serif;
+  --accent: #002F6C;
+  --surface: #ffffff;
+  --bg: #f6f6f6;
+  --ui-soft: #ECF2F6;
+  --ui-soft-hover: #D9E7EF;
+  --text: #111;
+  --text-muted: #555;
+}
 
-body { margin: 0; background: #f6f6f6; color: #111; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
 
-.topbar { background: #fff; border-bottom: 1px solid #ddd; padding: 12px 16px; }
-.topbar h1 { margin: 0 0 8px; font-size: 18px; }
+/* Topbar */
+.topbar {
+  background: var(--surface);
+  border-bottom: 1px solid rgba(0,0,0,0.06);
+  padding: 12px 16px;
+}
 
-.tabs { display: flex; gap: 8px; flex-wrap: wrap; }
-.tab { border: 1px solid #ccc; background: #fff; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
-.tab.active { border-color: #111; }
+.topbar h1 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
 
-.wrap { max-width: 820px; margin: 0 auto; padding: 16px; }
-.view { background: #fff; border: 1px solid #ddd; border-radius: 14px; padding: 16px; }
-.hidden { display: none; }
+/* Tabs */
+.tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 
-.controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
-.controls button, select {
-  border: 1px solid #ccc;
-  background: #fff;
-  padding: 8px 10px;
-  border-radius: 10px;
+.tab {
+  border: none;
+  background: var(--ui-soft);
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-weight: 600;
+  color: var(--accent);
   cursor: pointer;
 }
 
+.tab.active {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* Layout */
+.wrap {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.view {
+  background: var(--surface);
+  border: none;
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.06); /* <-- rettet */
+}
+
+.hidden { display: none; }
+
+/* Controls */
+.controls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.controls button,
+.controls select {
+  border: none;
+  background: var(--ui-soft);
+  padding: 10px 12px;
+  border-radius: 14px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.controls button:hover,
+.controls select:hover {
+  background: var(--ui-soft-hover);
+}
+
 .meta { font-size: 14px; color: #333; }
-.hint { font-size: 13px; color: #555; }
+.hint { font-size: 13px; color: var(--text-muted); }
+
+/* Focus (tilgængelighed + pænere keyboard UX) */
+button:focus-visible,
+select:focus-visible {
+  outline: 3px solid rgba(0, 47, 108, 0.25);
+  outline-offset: 2px;
+}
 
 /* Canvas responsiv (Snake + Dots) */
 canvas {
@@ -31,6 +107,7 @@ canvas {
   height: auto;
   max-width: 420px;
   display: block;
+  margin: 12px auto 0;
 }
 
 /* Undgå scroll/zoom når man interagerer med spillene */
@@ -42,8 +119,8 @@ canvas {
 
 /* SNAKE */
 #snakeCanvas {
-  border: 1px solid #BECDD6;
-  border-radius: 10px;
+  border: none;
+  border-radius: 18px;
   background: #BECDD6;
 }
 
@@ -53,13 +130,19 @@ canvas {
   gap: 2px;
   width: min(420px, 100%);
   aspect-ratio: 1 / 1;
+  margin: 12px auto 0;
+}
+
+/* (board elementet er #puzzleBoard i din HTML; vi gør det også lidt blødere) */
+#puzzleBoard {
+  border-radius: 18px;
 }
 
 .tile {
   display: grid;
   place-items: center;
-  border: 1px solid #ddd;
-  border-radius: 6px;
+  border: 1px solid rgba(0,0,0,0.08);
+  border-radius: 10px;
   font-size: 22px;
   background: #fff;
   user-select: none;
@@ -72,9 +155,13 @@ canvas {
   background-position: 0% 0%;
 }
 
+.tile:hover {
+  filter: brightness(1.02);
+}
+
 .tile.empty {
   background-image: none;
-  background-color: #f2f2f2;
+  background-color: rgba(0,0,0,0.04);
   cursor: default;
 }
 
@@ -93,11 +180,15 @@ canvas {
 .dpad-btn{
   width: 56px;
   height: 44px;
-  border: 1px solid #ccc;
-  background: #fff;
-  border-radius: 12px;
+  border: none;
+  background: var(--ui-soft);
+  border-radius: 14px;
   font-size: 18px;
+  font-weight: 700;
+  color: var(--accent);
 }
+
+.dpad-btn:hover { background: var(--ui-soft-hover); }
 
 .dpad-btn[data-dir="up"]{ grid-column: 2; grid-row: 1; }
 .dpad-btn[data-dir="left"]{ grid-column: 1; grid-row: 2; }
@@ -114,7 +205,7 @@ canvas {
 /* Mere synlig (stadig rolig) puls på hele brættet */
 #puzzleBoard.attracting {
   animation: puzzleAttractPulse 2.6s ease-in-out infinite;
-  border-radius: 10px; /* så glow følger formen */
+  border-radius: 18px; /* matcher boardets radius */
 }
 
 @keyframes puzzleAttractPulse {
@@ -133,7 +224,7 @@ canvas {
 /* Fremhæv en flytbar brik */
 .tile.attract {
   animation: tileAttractPulse 1.6s ease-in-out infinite;
-  outline: 2px solid rgba(255, 0, 153, 0.35); /* behold din pink, hvis du vil */
+  outline: 2px solid rgba(240, 80, 65, 0.35); /* bruger jeres primær rød (diskret) */
   outline-offset: -2px;
 }
 
@@ -148,12 +239,14 @@ canvas {
   left: 50%;
   bottom: 10px;
   transform: translateX(-50%);
-  padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid #ddd;
-  background: rgba(255, 255, 255, 0.92);
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: none;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 6px 18px rgba(0,0,0,0.12);
   font-size: 14px;
-  color: #002F6C;
+  font-weight: 600;
+  color: var(--accent);
   opacity: 0;
   transition: opacity 180ms ease;
   pointer-events: none;

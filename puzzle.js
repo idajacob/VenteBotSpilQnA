@@ -1,4 +1,13 @@
 (() => {
+  // Fallback hvis ui.js ikke er loadet endnu
+  const EVENTS = window.EVENTS || Object.freeze({
+    IDLE_ENTER: "idle-enter",
+    IDLE_EXIT: "idle-exit",
+    IDLE_LONG: "idle-long",
+    VIEW_SHOW: "view-show",
+    VIEW_HIDE: "view-hide"
+  });
+
   const boardEl = document.getElementById("puzzleBoard");
   const newBtn = document.getElementById("puzzleNew");
   const statusEl = document.getElementById("puzzleStatus");
@@ -7,7 +16,7 @@
   let tiles = [];
   let moves = 0;
 
-  const IMAGES = ["./puzzle1.jpg", "./puzzle2.jpg", "./puzzle3.jpg"];
+  const IMAGES = ["./puzzle1_solnedgang.png", "./puzzle2_blå_bjerge.png", "./puzzle3_fugle_og_bjerge.jpg"];
   let imgIndex = 0;
 
   // Attract
@@ -152,16 +161,7 @@
   }
 
   function stopAttract() {
-    if (!attractOn) {
-      // Ryd alligevel DOM/CSS state (robusthed)
-      boardEl.classList.remove("attracting");
-      hideHint();
-      clearTileHighlights();
-      cancelAnimationFrame(attractRaf);
-      attractRaf = 0;
-      return;
-    }
-
+    // idempotent cleanup (safe to call always)
     attractOn = false;
     boardEl.classList.remove("attracting");
     hideHint();
@@ -183,7 +183,6 @@
       if (v !== 0) applyTileImage(d, v);
 
       d.addEventListener("click", () => {
-        // defensivt: hvis der kommer input, stop attract
         stopAttract();
 
         if (v === 0) return;
@@ -235,28 +234,27 @@
   });
 
   // ---- View lifecycle ----
-  document.addEventListener("view-hide", (e) => {
+  document.addEventListener(EVENTS.VIEW_HIDE, (e) => {
     if (e.detail?.viewId !== "puzzleView") return;
     stopAttract();
   });
 
-  document.addEventListener("view-show", (e) => {
+  document.addEventListener(EVENTS.VIEW_SHOW, (e) => {
     if (e.detail?.viewId !== "puzzleView") return;
-    // Start ikke attract her — hold det "rent", attract starter via idle igen
+    // Hold det "rent" når man kommer tilbage; attract starter via idle igen
     stopAttract();
   });
 
-  // ---- Idle events fra ui.js ----
-  document.addEventListener("idle-enter", (e) => {
+  // ---- Idle events ----
+  document.addEventListener(EVENTS.IDLE_ENTER, (e) => {
     if (e.detail?.viewId === "puzzleView") startAttract();
   });
 
-  document.addEventListener("idle-exit", (e) => {
+  document.addEventListener(EVENTS.IDLE_EXIT, (e) => {
     if (e.detail?.viewId === "puzzleView") stopAttract();
   });
 
-  // ---- Long idle -> soft reset ----
-  document.addEventListener("idle-long", (e) => {
+  document.addEventListener(EVENTS.IDLE_LONG, (e) => {
     if (e.detail?.viewId !== "puzzleView") return;
     stopAttract();
     newGame();

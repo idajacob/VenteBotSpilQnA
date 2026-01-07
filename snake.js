@@ -1,4 +1,12 @@
 (() => {
+  const EVENTS = window.EVENTS || Object.freeze({
+    IDLE_ENTER: "idle-enter",
+    IDLE_EXIT: "idle-exit",
+    IDLE_LONG: "idle-long",
+    VIEW_SHOW: "view-show",
+    VIEW_HIDE: "view-hide"
+  });
+
   const canvas = document.getElementById("snakeCanvas");
   const ctx = canvas.getContext("2d");
 
@@ -13,7 +21,6 @@
 
   function fitCanvas() {
     const dpr = window.devicePixelRatio || 1;
-
     const parentW = canvas.parentElement ? canvas.parentElement.clientWidth : 0;
     cssSize = Math.min(420, parentW || cssSize);
 
@@ -34,7 +41,6 @@
     headInner: "#002F6C"
   };
 
-  // Spil-state
   let snake = null;
   let dir = { x: 1, y: 0 };
   let nextDir = { x: 1, y: 0 };
@@ -45,10 +51,10 @@
   let lastStep = 0;
   let stepMs = 120;
 
-  // RAF-id til loop
+  let isActiveView = false;
+
   let rafId = 0;
 
-  // Attract (idle)
   let attractOn = false;
   let attractStart = 0;
   let attractRafId = 0;
@@ -77,18 +83,14 @@
   }
 
   function drawBase() {
-    // baggrund kan altid tegnes
     ctx.fillStyle = COLORS.bg;
     ctx.fillRect(0, 0, cssSize, cssSize);
 
-    // hvis state ikke er klar endnu, stop her (ingen crash)
     if (!snake || !food) return;
 
-    // food
     ctx.fillStyle = COLORS.food;
     ctx.fillRect(food.x * CELL, food.y * CELL, CELL, CELL);
 
-    // snake
     snake.forEach((s, i) => {
       ctx.fillStyle = i === 0 ? COLORS.head : COLORS.body;
       ctx.fillRect(s.x * CELL + 1, s.y * CELL + 1, CELL - 2, CELL - 2);
@@ -100,12 +102,9 @@
     });
   }
 
-  function draw() {
-    drawBase();
-  }
+  function draw() { drawBase(); }
 
   function reset() {
-    // Stop alt, men uden at tegne før state er sat
     stopAttract(false);
     stopLoop();
 
@@ -149,24 +148,22 @@
     if (!isReverse(nextDir, dir)) dir = nextDir;
 
     const head = snake[0];
-    const newHead = { x: head.x + dir.x, y: head.y + dir.y };
+    const newHead = {
+      x: (head.x + dir.x + GRID) % GRID,
+      y: (head.y + dir.y + GRID) % GRID
+    };
 
-    // wrap
-    newHead.x = (newHead.x + GRID) % GRID;
-    newHead.y = (newHead.y + GRID) % GRID;
-
-    // self collision
     if (snake.some(s => same(s, newHead))) {
       stopLoop();
       toggleBtn.textContent = "Start";
-      setTimeout(() => reset(), 600);
+      setTimeout(reset, 600);
       return;
     }
 
     snake.unshift(newHead);
 
     if (same(newHead, food)) {
-      score += 1;
+      score++;
       scoreEl.textContent = String(score);
       food = spawnFood();
       stepMs = Math.max(70, 120 - score * 2);
@@ -178,50 +175,36 @@
   }
 
   function loop(ts) {
-    if (!running) {
-      rafId = 0;
-      return;
-    }
+    if (!running) return;
 
     if (ts - lastStep >= stepMs) {
       lastStep = ts;
       step();
     }
-
     rafId = requestAnimationFrame(loop);
   }
 
-  // ---- Attract mode ----
   function drawAttract(ts) {
     drawBase();
-
-    const elapsed = (ts - attractStart) / 1300; // ~2.6s
-    const pulse = 0.5 - 0.5 * Math.cos(elapsed * Math.PI * 2);
+    const p = 0.5 - 0.5 * Math.cos(((ts - attractStart) / 1300) * Math.PI * 2);
 
     ctx.save();
-    ctx.globalAlpha = 0.12 + 0.20 * pulse;
+    ctx.globalAlpha = 0.12 + 0.20 * p;
     ctx.lineWidth = 6;
     ctx.strokeStyle = COLORS.headInner;
     ctx.strokeRect(8, 8, cssSize - 16, cssSize - 16);
     ctx.restore();
 
     if ((ts - attractStart) >= HINT_DELAY_MS) {
-      ctx.save();
       ctx.fillStyle = COLORS.headInner;
-      ctx.globalAlpha = 0.9;
-      ctx.font = "600 16px system-ui, -apple-system, Segoe UI, Roboto, Arial";
+      ctx.font = "600 16px system-ui";
       ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
       ctx.fillText("Tryk Start eller Space", cssSize / 2, cssSize - 28);
-      ctx.restore();
     }
   }
 
   function attractLoop(ts) {
-    if (!attractOn) {
-      attractRafId = 0;
-      return;
-    }
+    if (!attractOn) return;
     drawAttract(ts);
     attractRafId = requestAnimationFrame(attractLoop);
   }
@@ -230,99 +213,65 @@
     if (attractOn) return;
     attractOn = true;
     attractStart = performance.now();
-
-    if (attractRafId) cancelAnimationFrame(attractRafId);
     attractRafId = requestAnimationFrame(attractLoop);
   }
 
-  // drawAfter = om vi skal tegne igen efter stop (bruges ved “normal stop”)
   function stopAttract(drawAfter = true) {
     attractOn = false;
-    if (attractRafId) cancelAnimationFrame(attractRafId);
+    cancelAnimationFrame(attractRafId);
     attractRafId = 0;
-
     if (drawAfter) draw();
   }
 
-  // ---- Input ----
-  window.addEventListener(
-    "keydown",
-    e => {
-      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) {
-        e.preventDefault();
-      }
+  window.addEventListener("keydown", e => {
+    if (!isActiveView) return;
 
-      if (e.key === "ArrowUp") nextDir = { x: 0, y: -1 };
-      if (e.key === "ArrowDown") nextDir = { x: 0, y: 1 };
-      if (e.key === "ArrowLeft") nextDir = { x: -1, y: 0 };
-      if (e.key === "ArrowRight") nextDir = { x: 1, y: 0 };
-
-      if (e.key === " ") toggle();
-    },
-    { passive: false, capture: true }
-  );
+    if (e.key === "ArrowUp") nextDir = { x: 0, y: -1 };
+    if (e.key === "ArrowDown") nextDir = { x: 0, y: 1 };
+    if (e.key === "ArrowLeft") nextDir = { x: -1, y: 0 };
+    if (e.key === "ArrowRight") nextDir = { x: 1, y: 0 };
+    if (e.key === " ") toggle();
+  }, { passive: true });
 
   toggleBtn.addEventListener("click", toggle);
-  resetBtn.addEventListener("click", () => reset());
+  resetBtn.addEventListener("click", reset);
 
-  // Mobil D-pad
-  document.querySelectorAll(".dpad-btn").forEach(btn => {
-    const dirName = btn.dataset.dir;
-    const dirMap = {
-      up: { x: 0, y: -1 },
-      down: { x: 0, y: 1 },
-      left: { x: -1, y: 0 },
-      right: { x: 1, y: 0 }
-    };
-
-    btn.addEventListener("pointerdown", e => {
-      e.preventDefault();
-      const d = dirMap[dirName];
-      if (d) nextDir = d;
-    });
-  });
-
-  // Resize
-  window.addEventListener("resize", () => {
+  document.addEventListener(EVENTS.VIEW_SHOW, e => {
+    if (e.detail?.viewId !== "snakeView") return;
+    isActiveView = true;
     fitCanvas();
     draw();
   });
 
-  // ---- View lifecycle ----
-  document.addEventListener("view-hide", (e) => {
+  document.addEventListener(EVENTS.VIEW_HIDE, e => {
     if (e.detail?.viewId !== "snakeView") return;
-
+    isActiveView = false;
     stopAttract(false);
     stopLoop();
     toggleBtn.textContent = "Start";
     draw();
   });
 
-  document.addEventListener("view-show", (e) => {
-    if (e.detail?.viewId !== "snakeView") return;
-    fitCanvas();
-    draw();
+  document.addEventListener(EVENTS.IDLE_ENTER, e => {
+    if (e.detail?.viewId === "snakeView") {
+      stopLoop();
+      toggleBtn.textContent = "Start";
+      startAttract();
+    }
   });
 
-  // ---- Idle events fra ui.js ----
-  document.addEventListener("idle-enter", (e) => {
-    if (e.detail?.viewId !== "snakeView") return;
-
-    stopLoop();
-    toggleBtn.textContent = "Start";
-    startAttract();
-  });
-
-  document.addEventListener("idle-exit", (e) => {
+  document.addEventListener(EVENTS.IDLE_EXIT, e => {
     if (e.detail?.viewId === "snakeView") stopAttract(true);
   });
 
-  document.addEventListener("idle-long", (e) => {
-    if (e.detail?.viewId !== "snakeView") return;
-    reset();
+  document.addEventListener(EVENTS.IDLE_LONG, e => {
+    if (e.detail?.viewId === "snakeView") reset();
   });
 
-  // Init
+  // 🔑 VIGTIGT: sæt korrekt initial state
+  const snakeViewEl = document.getElementById("snakeView");
+  isActiveView = snakeViewEl && !snakeViewEl.classList.contains("hidden");
+
   fitCanvas();
   reset();
 })();

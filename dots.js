@@ -1,4 +1,13 @@
 (() => {
+  // Fallback hvis ui.js ikke er loadet endnu
+  const EVENTS = window.EVENTS || Object.freeze({
+    IDLE_ENTER: "idle-enter",
+    IDLE_EXIT: "idle-exit",
+    IDLE_LONG: "idle-long",
+    VIEW_SHOW: "view-show",
+    VIEW_HIDE: "view-hide"
+  });
+
   const canvas = document.getElementById("dotsCanvas");
   const ctx = canvas.getContext("2d");
 
@@ -26,6 +35,8 @@
   let attractOn = false;
   let attractStart = 0;
   const HINT_DELAY_MS = 3000;
+
+  // RAF bookkeeping
   let rafId = 0;
 
   function fitCanvas() {
@@ -38,6 +49,7 @@
     canvas.width = Math.round(cssSize * dpr);
     canvas.height = Math.round(cssSize * dpr);
 
+    // tegn i CSS-pixels
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
@@ -90,18 +102,21 @@
 
     const p = animStart ? Math.min(1, (t - animStart) / ANIM_MS) : 1;
 
+    // basis (spawn)
     let alpha = 0.35 + 0.65 * p;
     let scale = 0.98 + 0.02 * p;
 
+    // attract puls
     let drawHalo = false;
     let haloPulse = 0;
 
     if (attractOn) {
-      const elapsed = (t - attractStart) / 1300; // ~2.6s cyklus
+      // En rolig, men tydelig puls
+      const elapsed = (t - attractStart) / 950; // kortere periode => mere synlig puls
       const pulse = 0.5 - 0.5 * Math.cos(elapsed * Math.PI * 2);
 
-      scale *= 1.0 + 0.06 * pulse;
-      alpha *= 0.80 + 0.20 * pulse;
+      scale *= 1.0 + 0.07 * pulse;
+      alpha *= 0.78 + 0.22 * pulse;
 
       drawHalo = true;
       haloPulse = pulse;
@@ -120,9 +135,9 @@
 
     // Halo ring
     if (drawHalo) {
-      const haloR = dot.r + 10 + 6 * haloPulse;
+      const haloR = dot.r + 10 + 7 * haloPulse;
       ctx.save();
-      ctx.globalAlpha = 0.10 + 0.18 * haloPulse;
+      ctx.globalAlpha = 0.10 + 0.22 * haloPulse;
       ctx.lineWidth = 3;
       ctx.strokeStyle = COLORS.dots[colorIndex];
       ctx.beginPath();
@@ -134,6 +149,7 @@
     // Hint efter HINT_DELAY_MS i idle
     if (attractOn && (t - attractStart) >= HINT_DELAY_MS) drawHint();
 
+    // RAF bookkeeping
     if (p < 1 || attractOn) rafId = requestAnimationFrame(draw);
     else rafId = 0;
   }
@@ -150,9 +166,10 @@
     attractOn = true;
     attractStart = performance.now();
 
-    // gør pulsen synlig med det samme (maskér ikke af spawn)
+    // Puls skal starte med det samme og ikke “drukne” i spawn
     animStart = 0;
 
+    // undgå dobbelte RAF-loops
     if (rafId) cancelAnimationFrame(rafId);
     rafId = 0;
 
@@ -160,10 +177,12 @@
   }
 
   function stopAttract() {
-    if (!attractOn) return;
+    // idempotent: safe at kalde altid
     attractOn = false;
+
     if (rafId) cancelAnimationFrame(rafId);
     rafId = 0;
+
     requestAnimationFrame(draw);
   }
 
@@ -202,48 +221,39 @@
     requestAnimationFrame(draw);
   });
 
-  // idle events fra ui.js
-  document.addEventListener("idle-enter", e => {
+  // ---- Idle events ----
+  document.addEventListener(EVENTS.IDLE_ENTER, (e) => {
     if (e.detail?.viewId === "dotsView") startAttract();
   });
 
-  document.addEventListener("idle-exit", e => {
+  document.addEventListener(EVENTS.IDLE_EXIT, (e) => {
     if (e.detail?.viewId === "dotsView") stopAttract();
   });
 
-  // long idle -> soft reset
-  document.addEventListener("idle-long", e => {
+  document.addEventListener(EVENTS.IDLE_LONG, (e) => {
     if (e.detail?.viewId !== "dotsView") return;
     stopAttract();
     newGame();
   });
 
+  // ---- View lifecycle ----
+  document.addEventListener(EVENTS.VIEW_HIDE, (e) => {
+    if (e.detail?.viewId !== "dotsView") return;
+    // stop + cancel raf så intet kører i baggrunden
+    stopAttract();
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+  });
+
+  document.addEventListener(EVENTS.VIEW_SHOW, (e) => {
+    if (e.detail?.viewId !== "dotsView") return;
+    fitCanvas();
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+    requestAnimationFrame(draw);
+  });
+
+  // Init
   fitCanvas();
   newGame();
 })();
-
-document.addEventListener("view-hide", (e) => {
-  if (e.detail?.viewId !== "dotsView") return;
-  stopAttract();
-});
-
-document.addEventListener("view-show", (e) => {
-  if (e.detail?.viewId !== "dotsView") return;
-  fitCanvas();
-  requestAnimationFrame(draw);
-});
-
-document.addEventListener("view-hide", (e) => {
-  if (e.detail?.viewId !== "dotsView") return;
-  stopAttract();
-  if (rafId) cancelAnimationFrame(rafId);
-  rafId = 0;
-});
-
-document.addEventListener("view-show", (e) => {
-  if (e.detail?.viewId !== "dotsView") return;
-  fitCanvas();
-  if (rafId) cancelAnimationFrame(rafId);
-  rafId = 0;
-  requestAnimationFrame(draw);
-});
