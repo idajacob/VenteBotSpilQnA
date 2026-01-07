@@ -1,85 +1,88 @@
 <!doctype html>
 <html lang="da">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Ventetidsspil</title>
 
-    <link rel="stylesheet" href="./styles.css" />
-  </head>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ventetidsspil</title>
 
-  <body>
-    <header class="topbar">
-      <h1>Ventetidsspil</h1>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
 
-      <nav class="tabs" aria-label="Vælg spil">
-        <button class="tab active" type="button" data-view="snakeView" aria-controls="snakeView" aria-selected="true">
-          Snake
-        </button>
-        <button class="tab" type="button" data-view="puzzleView" aria-controls="puzzleView" aria-selected="false">
-          Sliding puzzle
-        </button>
-        <button class="tab" type="button" data-view="dotsView" aria-controls="dotsView" aria-selected="false">
-          Tap the Dots
-        </button>
-      </nav>
-    </header>
+<body>
+  <header class="topbar">
+    <h1>Ventetidsspil</h1>
 
-    <main class="wrap" id="app" role="application">
-      <!-- SNAKE -->
-      <section id="snakeView" class="view" aria-labelledby="snakeTitle">
-        <h2 id="snakeTitle">Snake</h2>
+    <nav class="tabs" aria-label="Vælg spil">
+      <button class="tab active" type="button" data-view="snakeView" aria-controls="snakeView" aria-selected="true">
+        Snake
+      </button>
+      <button class="tab" type="button" data-view="puzzleView" aria-controls="puzzleView" aria-selected="false">
+        Sliding puzzle
+      </button>
+      <button class="tab" type="button" data-view="dotsView" aria-controls="dotsView" aria-selected="false">
+        Tap the Dots
+      </button>
+    </nav>
+  </header>
 
-        <div class="controls">
-          <button id="snakeToggle" type="button">Start</button>
-          <button id="snakeReset" type="button">Restart</button>
-          <div class="meta">Score: <span id="snakeScore">0</span></div>
-        </div>
+  <main class="wrap" id="app" role="application">
+    <!-- SNAKE -->
+    <section id="snakeView" class="view" aria-labelledby="snakeTitle">
+      <h2 id="snakeTitle">Snake</h2>
 
-        <canvas id="snakeCanvas" width="400" height="400" aria-label="Snake spil" role="img"></canvas>
+      <div class="controls">
+        <button id="snakeToggle" type="button">Start</button>
+        <button id="snakeReset" type="button">Restart</button>
+        <div class="meta">Score: <span id="snakeScore">0</span></div>
+      </div>
 
-        <div class="dpad" aria-label="Mobil kontrol">
-          <button type="button" class="dpad-btn" data-dir="up" aria-label="Op">↑</button>
-          <button type="button" class="dpad-btn" data-dir="left" aria-label="Venstre">←</button>
-          <button type="button" class="dpad-btn" data-dir="down" aria-label="Ned">↓</button>
-          <button type="button" class="dpad-btn" data-dir="right" aria-label="Højre">→</button>
-        </div>
+      <canvas id="snakeCanvas" width="400" height="400" aria-label="Snake spil" role="img"></canvas>
 
-        <p class="hint">Styr med piletaster.</p>
-      </section>
+      <div class="dpad" aria-label="Mobil kontrol">
+        <button type="button" class="dpad-btn" data-dir="up" aria-label="Op">↑</button>
+        <button type="button" class="dpad-btn" data-dir="left" aria-label="Venstre">←</button>
+        <button type="button" class="dpad-btn" data-dir="down" aria-label="Ned">↓</button>
+        <button type="button" class="dpad-btn" data-dir="right" aria-label="Højre">→</button>
+      </div>
 
-      <!-- PUZZLE -->
-      <section id="puzzleView" class="view hidden" aria-labelledby="puzzleTitle">
-        <h2 id="puzzleTitle">Sliding puzzle</h2>
+      <p class="hint">Styr med piletaster.</p>
+    </section>
 
-        <div class="controls">
-          <button id="puzzleNew" type="button">Nyt spil</button>
-          <div class="meta" id="puzzleStatus" aria-live="polite"></div>
-        </div>
+    <!-- PUZZLE -->
+    <section id="puzzleView" class="view hidden" aria-labelledby="puzzleTitle">
+      <h2 id="puzzleTitle">Sliding puzzle</h2>
 
-        <div id="puzzleBoard" class="puzzle" role="grid" aria-label="Sliding puzzle"></div>
-        <p class="hint">Klik på en brik ved siden af det tomme felt for at flytte.</p>
-      </section>
+      <div class="controls">
+        <button id="puzzleNew" type="button">Nyt spil</button>
+        <button id="puzzlePreview" type="button">Vis billede</button>
+        <div class="meta" id="puzzleStatus" aria-live="polite"></div>
+      </div>
 
-      <!-- DOTS -->
-      <section id="dotsView" class="view hidden" aria-labelledby="dotsTitle">
-        <h2 id="dotsTitle">Tap the Dots</h2>
+      <div id="puzzleBoard" class="puzzle" role="grid" aria-label="Sliding puzzle"></div>
+      <p class="hint">Klik på en brik ved siden af det tomme felt for at flytte.</p>
+    </section>
 
-        <div class="controls">
-          <button id="dotsNew" type="button">Nyt spil</button>
-          <div class="meta" id="dotsStatus" aria-live="polite"></div>
-        </div>
+    <!-- DOTS -->
+    <section id="dotsView" class="view hidden" aria-labelledby="dotsTitle">
+      <h2 id="dotsTitle">Tap the Dots</h2>
 
-        <canvas id="dotsCanvas" width="320" height="320" aria-label="Tap the Dots spil" role="img"></canvas>
-        <p class="hint">Tryk på prikken og se hvor mange du kan nå at få.</p>
-      </section>
-    </main>
+      <div class="controls">
+        <button id="dotsNew" type="button">Nyt spil</button>
+        <div class="meta" id="dotsStatus" aria-live="polite"></div>
+      </div>
 
-    <!-- UI/entrypoint først (events + view switching), spil-filer bagefter -->
-    <script src="./ui.js" defer></script>
-    <script src="./snake.js" defer></script>
-    <script src="./puzzle.js" defer></script>
-    <script src="./dots.js" defer></script>
+      <canvas id="dotsCanvas" width="320" height="320" aria-label="Tap the Dots spil" role="img"></canvas>
+      <p class="hint">Tryk på prikken og se hvor mange du kan nå at få.</p>
+    </section>
+  </main>
 
-  </body>
+  <!-- UI/entrypoint først (events + view switching), spil-filer bagefter -->
+  <script src="./ui.js" defer></script>
+  <script src="./snake.js" defer></script>
+  <script src="./puzzle.js" defer></script>
+  <script src="./dots.js" defer></script>
+
+</body>
+
 </html>

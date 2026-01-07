@@ -1,5 +1,4 @@
 (() => {
-  // Fallback hvis ui.js ikke er loadet endnu
   const EVENTS = window.EVENTS || Object.freeze({
     IDLE_ENTER: "idle-enter",
     IDLE_EXIT: "idle-exit",
@@ -10,11 +9,13 @@
 
   const boardEl = document.getElementById("puzzleBoard");
   const newBtn = document.getElementById("puzzleNew");
+  const previewBtn = document.getElementById("puzzlePreview");
   const statusEl = document.getElementById("puzzleStatus");
 
   let N = 3;
   let tiles = [];
   let moves = 0;
+  let solved = false;
 
   const IMAGES = ["./puzzle1_solnedgang.png", "./puzzle2_blå_bjerge.png", "./puzzle3_fugle_og_bjerge.jpg"];
   let imgIndex = 0;
@@ -25,150 +26,71 @@
   let attractRaf = 0;
   const HINT_DELAY_MS = 3000;
 
-  let hintEl = null;
-  let lastHighlightIndex = -1;
-
   function setPuzzleImage(src) {
     boardEl.style.setProperty("--puzzle-image", `url("${src}")`);
   }
 
-  function idx(r, c) { return r * N + c; }
-  function rc(i) { return { r: Math.floor(i / N), c: i % N }; }
-
-  function neighbors(emptyIndex) {
-    const { r, c } = rc(emptyIndex);
-    const opts = [];
-    if (r > 0) opts.push(idx(r - 1, c));
-    if (r < N - 1) opts.push(idx(r + 1, c));
-    if (c > 0) opts.push(idx(r, c - 1));
-    if (c < N - 1) opts.push(idx(r, c + 1));
-    return opts;
-  }
-
   function swap(i, j) {
-    const tmp = tiles[i];
-    tiles[i] = tiles[j];
-    tiles[j] = tmp;
+    [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
   }
 
-  function isSolved() {
-    for (let i = 0; i < N * N - 1; i++) if (tiles[i] !== i + 1) return false;
-    return tiles[N * N - 1] === 0;
+  function neighbors(idx) {
+    const r = Math.floor(idx / N), c = idx % N;
+    const n = [];
+    if (r > 0) n.push(idx - N);
+    if (r < N - 1) n.push(idx + N);
+    if (c > 0) n.push(idx - 1);
+    if (c < N - 1) n.push(idx + 1);
+    return n;
   }
 
-  // Shuffle via gyldige træk => altid løsbart
-  function shuffle(steps = 200) {
+  function shuffle() {
     let empty = tiles.indexOf(0);
-    for (let k = 0; k < steps; k++) {
-      const opts = neighbors(empty);
-      const pick = opts[Math.floor(Math.random() * opts.length)];
+    for (let i = 0; i < 200; i++) {
+      const n = neighbors(empty);
+      const pick = n[Math.floor(Math.random() * n.length)];
       swap(empty, pick);
       empty = pick;
     }
   }
 
-  function applyTileImage(el, v) {
-    const correctIndex = v - 1;
-    const row = Math.floor(correctIndex / N);
-    const col = correctIndex % N;
-
-    el.style.backgroundSize = `${N * 100}% ${N * 100}%`;
-
-    const x = (col / (N - 1)) * 100;
-    const y = (row / (N - 1)) * 100;
-    el.style.backgroundPosition = `${x}% ${y}%`;
+  function isSolved() {
+    for (let i = 0; i < N * N - 1; i++) if (tiles[i] !== i + 1) return false;
+    return true;
   }
 
-  function setStatus() {
-    statusEl.textContent = isSolved()
-      ? `✅ Løst! Træk: ${moves}`
-      : `Træk: ${moves}`;
-  }
+  let particles = [];
+  function celebrate() {
+    solved = true;
+    statusEl.innerHTML = `<span style="color:var(--accent-tertiary); font-weight:800;">🎉 SOLVED IN ${moves} MOVES!</span>`;
 
-  function ensureHintEl() {
-    if (hintEl) return;
-    hintEl = document.createElement("div");
-    hintEl.className = "puzzle-hint";
-    hintEl.textContent = "Træk en brik";
-    boardEl.appendChild(hintEl);
-  }
-
-  function showHint() {
-    ensureHintEl();
-    hintEl.classList.add("show");
-  }
-
-  function hideHint() {
-    if (!hintEl) return;
-    hintEl.classList.remove("show");
-  }
-
-  function clearTileHighlights() {
-    boardEl.querySelectorAll(".tile.attract").forEach(el => el.classList.remove("attract"));
-    lastHighlightIndex = -1;
-  }
-
-  function chooseHighlightIndex() {
-    const empty = tiles.indexOf(0);
-    const movable = neighbors(empty);
-    if (movable.length > 1 && movable.includes(lastHighlightIndex)) {
-      const filtered = movable.filter(i => i !== lastHighlightIndex);
-      return filtered[Math.floor(Math.random() * filtered.length)];
+    // Simple confetti
+    for (let i = 0; i < 50; i++) {
+      particles.push({
+        x: boardEl.clientWidth / 2,
+        y: boardEl.clientHeight / 2,
+        vx: (Math.random() - 0.5) * 15,
+        vy: (Math.random() - 1) * 20,
+        color: ["#00F2FF", "#FF2D55", "#AFFE00"][Math.floor(Math.random() * 3)],
+        life: 1.0
+      });
     }
-    return movable[Math.floor(Math.random() * movable.length)];
+    requestAnimationFrame(animConfetti);
   }
 
-  function applyHighlight() {
-    clearTileHighlights();
-    const i = chooseHighlightIndex();
-    lastHighlightIndex = i;
-
-    const tileEl = boardEl.querySelector(`.tile:nth-child(${i + 1})`);
-    if (tileEl && !tileEl.classList.contains("empty")) tileEl.classList.add("attract");
-  }
-
-  function attractLoop(t) {
-    if (!attractOn) return;
-
-    // Hint efter 3 sekunder i idle
-    if (t - attractStart >= HINT_DELAY_MS) showHint();
-
-    // Skift fremhævet flytbar brik roligt hver ~1.4s
-    if (!isSolved()) {
-      const phase = Math.floor((t - attractStart) / 1400);
-      if (phase !== attractLoop._phase) {
-        attractLoop._phase = phase;
-        applyHighlight();
-      }
-    }
-
-    attractRaf = requestAnimationFrame(attractLoop);
-  }
-  attractLoop._phase = -1;
-
-  function startAttract() {
-    if (attractOn) return;
-    attractOn = true;
-    attractStart = performance.now();
-
-    boardEl.classList.add("attracting");
-    hideHint();
-    applyHighlight();
-
-    cancelAnimationFrame(attractRaf);
-    attractLoop._phase = -1;
-    attractRaf = requestAnimationFrame(attractLoop);
-  }
-
-  function stopAttract() {
-    // idempotent cleanup (safe to call always)
-    attractOn = false;
-    boardEl.classList.remove("attracting");
-    hideHint();
-    clearTileHighlights();
-
-    cancelAnimationFrame(attractRaf);
-    attractRaf = 0;
+  function animConfetti() {
+    if (particles.length === 0) return;
+    particles.forEach((p, i) => {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.5; // Gravity
+      p.life -= 0.01;
+      if (p.life <= 0) particles.splice(i, 1);
+    });
+    // Draw particles? (Since this is DOM based, we'll just glow the board for now as in plan)
+    boardEl.style.boxShadow = `0 0 50px var(--accent-tertiary)`;
+    if (particles.length > 0) requestAnimationFrame(animConfetti);
+    else setTimeout(() => boardEl.style.boxShadow = "", 2000);
   }
 
   function render() {
@@ -180,86 +102,62 @@
       d.className = "tile" + (v === 0 ? " empty" : "");
       d.type = "button";
 
-      if (v !== 0) applyTileImage(d, v);
+      if (v !== 0) {
+        const correctIndex = v - 1;
+        const r = Math.floor(correctIndex / N);
+        const c = correctIndex % N;
+        d.style.backgroundSize = `${N * 100}% ${N * 100}%`;
+        d.style.backgroundPosition = `${(c / (N - 1)) * 100}% ${(r / (N - 1)) * 100}%`;
+      }
 
-      d.addEventListener("click", () => {
-        stopAttract();
-
-        if (v === 0) return;
-
+      d.onclick = () => {
+        if (solved || v === 0) return;
         const empty = tiles.indexOf(0);
-        if (!neighbors(empty).includes(i)) return;
-
-        swap(i, empty);
-        moves++;
-
-        render();
-        setStatus();
-      });
+        if (neighbors(empty).includes(i)) {
+          swap(i, empty);
+          moves++;
+          render();
+          if (isSolved()) celebrate();
+          else statusEl.textContent = `Moves: ${moves}`;
+        }
+      };
 
       boardEl.appendChild(d);
     });
-
-    // Hvis attract er aktivt, skal vi re-opbygge hint/highlight efter innerHTML reset
-    if (attractOn) {
-      boardEl.classList.add("attracting");
-      hintEl = null; // hint blev fjernet sammen med innerHTML
-      hideHint();
-      applyHighlight();
-    }
   }
 
   function newGame() {
-    stopAttract();
-
+    solved = false;
+    boardEl.style.boxShadow = "";
     N = 3;
-
     setPuzzleImage(IMAGES[imgIndex]);
     imgIndex = (imgIndex + 1) % IMAGES.length;
 
-    tiles = [];
-    for (let i = 1; i <= N * N - 1; i++) tiles.push(i);
+    tiles = Array.from({ length: N * N - 1 }, (_, i) => i + 1);
     tiles.push(0);
 
-    shuffle(120);
-
+    shuffle();
     moves = 0;
+    statusEl.textContent = "Løs puslespillet";
     render();
-    setStatus();
   }
 
-  newBtn.addEventListener("click", () => {
-    stopAttract();
-    newGame();
+  newBtn.addEventListener("click", newGame);
+
+  let previewOn = false;
+  previewBtn.addEventListener("pointerdown", () => {
+    boardEl.querySelectorAll(".tile").forEach(t => t.style.opacity = "0.2");
+    boardEl.style.backgroundImage = boardEl.style.getPropertyValue("--puzzle-image");
+    boardEl.style.backgroundSize = "cover";
+  });
+  window.addEventListener("pointerup", () => {
+    boardEl.querySelectorAll(".tile").forEach(t => t.style.opacity = "");
+    boardEl.style.backgroundImage = "none";
   });
 
-  // ---- View lifecycle ----
-  document.addEventListener(EVENTS.VIEW_HIDE, (e) => {
-    if (e.detail?.viewId !== "puzzleView") return;
-    stopAttract();
+  document.addEventListener(EVENTS.VIEW_SHOW, e => {
+    if (e.detail?.viewId === "puzzleView") render();
   });
 
-  document.addEventListener(EVENTS.VIEW_SHOW, (e) => {
-    if (e.detail?.viewId !== "puzzleView") return;
-    // Hold det "rent" når man kommer tilbage; attract starter via idle igen
-    stopAttract();
-  });
-
-  // ---- Idle events ----
-  document.addEventListener(EVENTS.IDLE_ENTER, (e) => {
-    if (e.detail?.viewId === "puzzleView") startAttract();
-  });
-
-  document.addEventListener(EVENTS.IDLE_EXIT, (e) => {
-    if (e.detail?.viewId === "puzzleView") stopAttract();
-  });
-
-  document.addEventListener(EVENTS.IDLE_LONG, (e) => {
-    if (e.detail?.viewId !== "puzzleView") return;
-    stopAttract();
-    newGame();
-  });
-
-  // Init
   newGame();
 })();

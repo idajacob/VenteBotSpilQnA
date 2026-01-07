@@ -1,5 +1,4 @@
 (() => {
-  // Fallback hvis ui.js ikke er loadet endnu
   const EVENTS = window.EVENTS || Object.freeze({
     IDLE_ENTER: "idle-enter",
     IDLE_EXIT: "idle-exit",
@@ -10,119 +9,142 @@
 
   const canvas = document.getElementById("dotsCanvas");
   const ctx = canvas.getContext("2d");
-
   const newBtn = document.getElementById("dotsNew");
   const statusEl = document.getElementById("dotsStatus");
 
   const COLORS = {
-    bg: "#EFF2F5",
-    dots: ["#00677F", "#00AFAB", "#002F6C"],
-    hint: "#002F6C"
+    bg: "#0A0F14",
+    dots: ["#00F2FF", "#FF2D55", "#AFFE00"],
+    glow: "rgba(0, 242, 255, 0.5)"
   };
 
   let taps = 0;
   let colorIndex = 0;
+  let cssSize = 420;
+  let dot = { x: 160, y: 160, r: 28 };
 
-  // Tegn i CSS-pixels
-  let cssSize = 320;
-  let dot = { x: 160, y: 160, r: 24 };
+  // Juice
+  let combo = 0;
+  let lastTapTime = 0;
+  let particles = [];
+  let bgPulse = 0;
 
   // Spawn anim
   let animStart = 0;
-  const ANIM_MS = 260;
+  const ANIM_MS = 300;
 
   // Attract
   let attractOn = false;
   let attractStart = 0;
   const HINT_DELAY_MS = 3000;
 
-  // RAF bookkeeping
   let rafId = 0;
 
   function fitCanvas() {
     const dpr = window.devicePixelRatio || 1;
     const parentW = canvas.parentElement ? canvas.parentElement.clientWidth : 0;
-    if (parentW > 0) cssSize = Math.min(360, parentW);
+    if (parentW > 0) cssSize = Math.min(420, parentW);
 
     canvas.style.width = cssSize + "px";
     canvas.style.height = cssSize + "px";
     canvas.width = Math.round(cssSize * dpr);
     canvas.height = Math.round(cssSize * dpr);
-
-    // tegn i CSS-pixels
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  function clear() {
-    ctx.fillStyle = COLORS.bg;
-    ctx.fillRect(0, 0, cssSize, cssSize);
+  function shake() {
+    const view = document.getElementById("dotsView");
+    view.classList.remove("shake");
+    void view.offsetWidth; // trigger reflow
+    view.classList.add("shake");
   }
 
-  function rand(min, max) {
-    return Math.random() * (max - min) + min;
+  function createParticles(x, y, color) {
+    for (let i = 0; i < 12; i++) {
+      particles.push({
+        x, y,
+        vx: (Math.random() - 0.5) * 10,
+        vy: (Math.random() - 0.5) * 10,
+        life: 1.0,
+        color
+      });
+    }
   }
 
-  function dist(a, b) {
-    const dx = a.x - b.x;
-    const dy = a.y - b.y;
-    return Math.sqrt(dx * dx + dy * dy);
+  function updateParticles() {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life -= 0.04;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
   }
 
-  function setStatus() {
-    statusEl.textContent = `Tryk: ${taps}`;
+  function drawParticles() {
+    particles.forEach(p => {
+      ctx.globalAlpha = p.life;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  function setStatus(perfect = false) {
+    let html = `Points: ${taps}`;
+    if (perfect) {
+      html += ` <span style="color:var(--accent-tertiary); font-weight:900; margin-left:10px; text-shadow:var(--glow);">PERFECT!</span>`;
+    } else if (combo > 1) {
+      html += ` <span style="color:var(--accent-secondary); font-weight:800; margin-left:10px;">COMBO x${combo}!</span>`;
+    }
+    statusEl.innerHTML = html;
   }
 
   function spawnDot() {
-    const margin = 18;
-    const r = 24;
-
+    const margin = 30;
+    const r = 28;
     dot = {
       r,
       x: Math.round(rand(margin + r, cssSize - margin - r)),
       y: Math.round(rand(margin + r, cssSize - margin - r))
     };
-
     animStart = performance.now();
-    requestAnimationFrame(draw);
   }
 
-  function drawHint() {
-    ctx.save();
-    ctx.fillStyle = COLORS.hint;
-    ctx.globalAlpha = 0.9;
-    ctx.font = "600 16px system-ui, -apple-system, Segoe UI, Roboto, Arial";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("Tryk på prikken", cssSize / 2, cssSize - 28);
-    ctx.restore();
-  }
+  function rand(min, max) { return Math.random() * (max - min) + min; }
+  function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 
   function draw(t = 0) {
-    clear();
+    // BG
+    ctx.fillStyle = COLORS.bg;
+    ctx.fillRect(0, 0, cssSize, cssSize);
 
-    const p = animStart ? Math.min(1, (t - animStart) / ANIM_MS) : 1;
-
-    // basis (spawn)
-    let alpha = 0.35 + 0.65 * p;
-    let scale = 0.98 + 0.02 * p;
-
-    // attract puls
-    let drawHalo = false;
-    let haloPulse = 0;
-
-    if (attractOn) {
-      // En rolig, men tydelig puls
-      const elapsed = (t - attractStart) / 950; // kortere periode => mere synlig puls
-      const pulse = 0.5 - 0.5 * Math.cos(elapsed * Math.PI * 2);
-
-      scale *= 1.0 + 0.07 * pulse;
-      alpha *= 0.78 + 0.22 * pulse;
-
-      drawHalo = true;
-      haloPulse = pulse;
+    // Dynamic BG Pulse
+    if (bgPulse > 0) {
+      ctx.fillStyle = `rgba(0, 242, 255, ${bgPulse * 0.1})`;
+      ctx.fillRect(0, 0, cssSize, cssSize);
+      bgPulse *= 0.9;
     }
 
-    // Dot
+    updateParticles();
+    drawParticles();
+
+    const p = animStart ? Math.min(1, (t - animStart) / ANIM_MS) : 1;
+    let scale = (0.5 + 0.5 * p);
+    let alpha = p;
+
+    if (attractOn) {
+      const elapsed = (t - attractStart) / 1000;
+      const pulse = 0.5 - 0.5 * Math.cos(elapsed * Math.PI * 2);
+      scale *= 1.0 + 0.1 * pulse;
+    }
+
+    // Dot Glow
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = COLORS.dots[colorIndex];
+
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(dot.x, dot.y);
@@ -133,127 +155,95 @@
     ctx.fill();
     ctx.restore();
 
-    // Halo ring
-    if (drawHalo) {
-      const haloR = dot.r + 10 + 7 * haloPulse;
-      ctx.save();
-      ctx.globalAlpha = 0.10 + 0.22 * haloPulse;
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = COLORS.dots[colorIndex];
-      ctx.beginPath();
-      ctx.arc(dot.x, dot.y, haloR, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+    ctx.shadowBlur = 0;
+
+    if (attractOn && (t - attractStart) >= HINT_DELAY_MS) {
+      ctx.fillStyle = "#fff";
+      ctx.font = "700 18px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("TRYK PÅ CIRKLEN!", cssSize / 2, cssSize - 30);
     }
 
-    // Hint efter HINT_DELAY_MS i idle
-    if (attractOn && (t - attractStart) >= HINT_DELAY_MS) drawHint();
-
-    // RAF bookkeeping
-    if (p < 1 || attractOn) rafId = requestAnimationFrame(draw);
-    else rafId = 0;
+    rafId = requestAnimationFrame(draw);
   }
 
-  function newGame() {
-    taps = 0;
-    colorIndex = 0;
-    setStatus();
-    spawnDot();
+  function onTap(e) {
+    const rect = canvas.getBoundingClientRect();
+    const p = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+
+    const d = dist(p, dot);
+    if (d <= dot.r) {
+      const isPerfect = d < dot.r * 0.35;
+      const now = performance.now();
+
+      if (now - lastTapTime < 1000) combo++;
+      else combo = 1;
+
+      lastTapTime = now;
+      const points = combo * (isPerfect ? 2 : 1);
+      taps += points;
+      bgPulse = isPerfect ? 2.0 : 1.0;
+
+      if (combo > 5 || isPerfect) shake();
+
+      createParticles(dot.x, dot.y, isPerfect ? "#FFFFFF" : COLORS.dots[colorIndex]);
+      colorIndex = (colorIndex + 1) % COLORS.dots.length;
+      spawnDot();
+      setStatus(isPerfect);
+    } else {
+      combo = 0;
+      setStatus();
+    }
   }
 
   function startAttract() {
     if (attractOn) return;
     attractOn = true;
     attractStart = performance.now();
-
-    // Puls skal starte med det samme og ikke “drukne” i spawn
-    animStart = 0;
-
-    // undgå dobbelte RAF-loops
-    if (rafId) cancelAnimationFrame(rafId);
-    rafId = 0;
-
-    rafId = requestAnimationFrame(draw);
   }
 
   function stopAttract() {
-    // idempotent: safe at kalde altid
     attractOn = false;
-
-    if (rafId) cancelAnimationFrame(rafId);
-    rafId = 0;
-
-    requestAnimationFrame(draw);
   }
 
-  function canvasPointFromEvent(e) {
-    const rect = canvas.getBoundingClientRect();
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
-  }
-
-  function onTap(e) {
-    const p = canvasPointFromEvent(e);
-
-    if (dist(p, dot) <= dot.r) {
-      taps += 1;
-      setStatus();
-      colorIndex = (colorIndex + 1) % COLORS.dots.length;
-      spawnDot();
-    }
-  }
-
-  canvas.addEventListener(
-    "pointerdown",
-    e => {
-      e.preventDefault();
-      onTap(e);
-    },
-    { passive: false }
-  );
+  canvas.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    onTap(e);
+    stopAttract();
+  });
 
   newBtn.addEventListener("click", () => {
-    stopAttract();
-    newGame();
+    taps = 0; combo = 0; lastTapTime = 0;
+    setStatus();
+    spawnDot();
   });
 
-  window.addEventListener("resize", () => {
-    fitCanvas();
-    requestAnimationFrame(draw);
+  window.addEventListener("resize", fitCanvas);
+
+  document.addEventListener(EVENTS.VIEW_SHOW, e => {
+    if (e.detail?.viewId === "dotsView") {
+      fitCanvas();
+      if (!rafId) rafId = requestAnimationFrame(draw);
+    }
   });
 
-  // ---- Idle events ----
-  document.addEventListener(EVENTS.IDLE_ENTER, (e) => {
+  document.addEventListener(EVENTS.VIEW_HIDE, e => {
+    if (e.detail?.viewId === "dotsView") {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  });
+
+  document.addEventListener(EVENTS.IDLE_ENTER, e => {
     if (e.detail?.viewId === "dotsView") startAttract();
   });
 
-  document.addEventListener(EVENTS.IDLE_EXIT, (e) => {
+  document.addEventListener(EVENTS.IDLE_EXIT, e => {
     if (e.detail?.viewId === "dotsView") stopAttract();
   });
 
-  document.addEventListener(EVENTS.IDLE_LONG, (e) => {
-    if (e.detail?.viewId !== "dotsView") return;
-    stopAttract();
-    newGame();
-  });
-
-  // ---- View lifecycle ----
-  document.addEventListener(EVENTS.VIEW_HIDE, (e) => {
-    if (e.detail?.viewId !== "dotsView") return;
-    // stop + cancel raf så intet kører i baggrunden
-    stopAttract();
-    if (rafId) cancelAnimationFrame(rafId);
-    rafId = 0;
-  });
-
-  document.addEventListener(EVENTS.VIEW_SHOW, (e) => {
-    if (e.detail?.viewId !== "dotsView") return;
-    fitCanvas();
-    if (rafId) cancelAnimationFrame(rafId);
-    rafId = 0;
-    requestAnimationFrame(draw);
-  });
-
-  // Init
   fitCanvas();
-  newGame();
+  spawnDot();
+  setStatus();
+  rafId = requestAnimationFrame(draw);
 })();
