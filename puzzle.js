@@ -62,7 +62,7 @@
   let particles = [];
   function celebrate() {
     solved = true;
-    statusEl.innerHTML = `<span style="color:var(--accent-tertiary); font-weight:800;">🎉 SOLVED IN ${moves} MOVES!</span>`;
+    statusEl.innerHTML = `<span style="color:var(--accent-tertiary); font-weight:800;">🎉 LØST PÅ ${moves} TRÆK!</span>`;
 
     // Simple confetti
     for (let i = 0; i < 50; i++) {
