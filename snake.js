@@ -9,6 +9,8 @@
 
   const canvas = document.getElementById("snakeCanvas");
   const ctx = canvas.getContext("2d");
+  canvas.setAttribute("tabindex", "0");
+  canvas.style.outline = "none";
   const scoreEl = document.getElementById("snakeScore");
   const toggleBtn = document.getElementById("snakeToggle");
   const resetBtn = document.getElementById("snakeReset");
@@ -32,7 +34,8 @@
   let food = null;
   let boost = null;
   let score = 0;
-  let highscore = localStorage.getItem("snake_highscore") || 0;
+  let highscore = 0;
+  try { highscore = localStorage.getItem("snake_highscore") || 0; } catch (_) {}
 
   let running = false;
   let lastStep = 0;
@@ -140,6 +143,17 @@
       ctx.textAlign = "center";
       ctx.fillText("TRYK PÅ START FOR AT SPILLE", cssSize / 2, cssSize - 30);
     }
+
+    // Fokus-prompt: kun på desktop, kun når spillet er stoppet
+    const hasMouse = window.matchMedia("(pointer: fine)").matches;
+    if (hasMouse && !running && !particles.length && document.activeElement !== canvas) {
+      ctx.fillStyle = "rgba(0,0,0,0.45)";
+      ctx.fillRect(0, 0, cssSize, cssSize);
+      ctx.fillStyle = "#fff";
+      ctx.font = "600 15px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Klik her for at styre med tastatur", cssSize / 2, cssSize / 2);
+    }
   }
 
   function spawnFood() {
@@ -175,7 +189,7 @@
   }
 
   function updateScore() {
-    scoreEl.textContent = `Score: ${score} (Best: ${highscore})`;
+    scoreEl.textContent = `${score} (Best: ${highscore})`;
   }
 
   function toggle() {
@@ -206,7 +220,7 @@
 
     if (score > highscore) {
       highscore = score;
-      localStorage.setItem("snake_highscore", highscore);
+      try { localStorage.setItem("snake_highscore", highscore); } catch (_) {}
     }
 
     setTimeout(reset, 1000);
@@ -276,6 +290,10 @@
       if (d === "right") nextDir = { x: 1, y: 0 };
     });
   });
+
+  canvas.addEventListener("pointerdown", () => canvas.focus());
+  canvas.addEventListener("focus", draw);
+  canvas.addEventListener("blur", draw);
 
   toggleBtn.addEventListener("click", toggle);
   resetBtn.addEventListener("click", reset);

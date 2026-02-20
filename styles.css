@@ -30,7 +30,6 @@ body {
     radial-gradient(circle at 80% 80%, rgba(255, 45, 85, 0.05) 0%, transparent 25%);
   color: var(--text);
   overflow-x: hidden;
-  min-height: 100vh;
 }
 
 /* Topbar */

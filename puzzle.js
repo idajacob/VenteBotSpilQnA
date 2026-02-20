@@ -144,16 +144,19 @@
 
   newBtn.addEventListener("click", newGame);
 
-  let previewOn = false;
-  previewBtn.addEventListener("pointerdown", () => {
+  function hidePreview() {
+    boardEl.querySelectorAll(".tile").forEach(t => t.style.opacity = "");
+    boardEl.style.backgroundImage = "none";
+  }
+
+  previewBtn.addEventListener("pointerdown", e => {
+    previewBtn.setPointerCapture(e.pointerId);
     boardEl.querySelectorAll(".tile").forEach(t => t.style.opacity = "0.2");
     boardEl.style.backgroundImage = boardEl.style.getPropertyValue("--puzzle-image");
     boardEl.style.backgroundSize = "cover";
   });
-  window.addEventListener("pointerup", () => {
-    boardEl.querySelectorAll(".tile").forEach(t => t.style.opacity = "");
-    boardEl.style.backgroundImage = "none";
-  });
+  previewBtn.addEventListener("pointerup", hidePreview);
+  previewBtn.addEventListener("pointercancel", hidePreview);
 
   document.addEventListener(EVENTS.VIEW_SHOW, e => {
     if (e.detail?.viewId === "puzzleView") render();
